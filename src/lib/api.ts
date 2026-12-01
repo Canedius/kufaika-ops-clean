@@ -35,6 +35,8 @@ export const PRODUCT_CATALOG = [
   { code: "KUF007", name: "Футболка Oversize", colors: ["BK", "WH"],                          sizes: ["XS/S", "M/L", "XL/XXL"] },
   { code: "KUF008", name: "Футболка Relaxed",  colors: ["BK", "WH"],                          sizes: ["XS/S", "M/L", "XL/2XL"] },
   { code: "KUF009", name: "Футболка Lightness", colors: ["BK", "WH"],                          sizes: ["XS", "S", "M", "L", "XL", "XXL"] },
+  // Еко сумка 38×40 — без розміру: SKU у KeyCRM просто ECO240BK.
+  { code: "ECO240", name: "Еко сумка",          colors: ["BK"],                                sizes: [] as string[] },
 ];
 
 const sheetsClient = ky.create({
@@ -75,7 +77,7 @@ function parseNumber(v: string | undefined): number | undefined {
 }
 
 export function colorNameFromSku(sku: string): string {
-  const code = (sku.match(/^KUF\d{3}([A-Z]{2})/)?.[1] || "").toUpperCase();
+  const code = (sku.match(/^[A-Z]{3}\d{3}([A-Z]{2})/i)?.[1] || "").toUpperCase();
   const map: Record<string, string> = {
     BK: "Чорний",
     PK: "Ніжно-рожевий",
@@ -105,6 +107,7 @@ export function productTypeFromSku(sku: string): string {
     KUF007: "Футболка Oversize",
     KUF008: "Футболка Relaxed",
     KUF009: "Футболка Lightness",
+    ECO240: "Еко сумка",
   };
   return map[prefix] || "";
 }
@@ -114,6 +117,7 @@ export const FABRIC_OPTIONS = [
   "стрейч кулір 200 г/м²",
   "двонитка 240 г/м²",
   "3-нитка петля (без начосу)",
+  "саржа 240 г/м²",
 ] as const;
 
 export function fabricFromSku(sku: string): string {
@@ -124,6 +128,7 @@ export function fabricFromSku(sku: string): string {
   if (heavyLoop.includes(prefix)) return FABRIC_OPTIONS[0];
   if (lightLoop.includes(prefix)) return FABRIC_OPTIONS[1];
   if (doubleLoop.includes(prefix)) return FABRIC_OPTIONS[2];
+  if (prefix === "ECO240") return FABRIC_OPTIONS[4];
   return "";
 }
 
@@ -210,7 +215,7 @@ export async function fetchOrders(): Promise<Order[]> {
         const { groupId, comment } = parseGroup(afterMark);
         return {
           ...o,
-          size: o.size || o.sku.match(/^KUF\d{3}[A-Z]{2}(.*)/i)?.[1] || "",
+          size: o.size || o.sku.match(/^[A-Z]{3}\d{3}[A-Z]{2}(.*)/i)?.[1] || "",
           color: (o.color || colorNameFromSku(o.sku)).replace("Графітовий", "Сірий"),
           productType: o.productType || productTypeFromSku(o.sku),
           comment,

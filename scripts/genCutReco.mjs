@@ -6,7 +6,7 @@
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
-const KEY = 'YjRmYWRmY2Y4YzExYTEyOTg4MzM0MzI3YzI4OWNlODA0ZWMzODVmYg';
+const KEY = 'YjRmYWRmY2Y4YzExYTEyOTg4MzM0MzI3YzI4OWNlODA0ZWMzODVmYgZN1mfOaZxs';
 const OUT = fileURLToPath(new URL('../src/data/cutRecoSnapshot.json', import.meta.url));
 
 // KeyCRM GET зі стійкістю до rate-limit (429) / 5xx — інакше побита сторінка мовчки недорахує.
@@ -28,10 +28,11 @@ const LISTS = {
   Premium: "KUF006BKXS,KUF006BKS,KUF006BKM,KUF006BKL,KUF006BKXL,KUF006BKXXL,KUF006BK3XL,KUF006WHXS,KUF006WHS,KUF006WHM,KUF006WHL,KUF006WHXL,KUF006WHXXL,KUF006WH3XL,KUF006PKS,KUF006PKM,KUF006PKL,KUF006PKXL,KUF006PKXXL,KUF006OGS,KUF006OGM,KUF006OGL,KUF006OGXL,KUF006OGXXL,KUF006GBS,KUF006GBM,KUF006GBL,KUF006GBXL,KUF006GBXXL,KUF006KTS,KUF006KTM,KUF006KTL,KUF006KTXL,KUF006KTXXL",
   Oversize: "KUF008BKXS/S,KUF008BKM/L,KUF008BKXL/2XL,KUF008WHXS/S,KUF008WHM/L,KUF008WHXL/2XL",
   Sweatshirts: "KUF002BKXS,KUF002BKS,KUF002BKM,KUF002BKL,KUF002BKXL,KUF002BKXXL,KUF002BK3XL",
+  Bags: "ECO240BK",
 };
 const universe = [...new Set(Object.values(LISTS).flatMap(s => s.split(",")))];
 
-const PRODUCTS = { KUF001: "Худі утеплений", KUF002: "Худі легкий", KUF004: "Світшот утеплений", KUF005: "Світшот легкий", KUF006: "Футболка Premium", KUF007: "Футболка Oversize", KUF008: "Футболка Relaxed", KUF009: "Футболка Lightness" };
+const PRODUCTS = { KUF001: "Худі утеплений", KUF002: "Худі легкий", KUF004: "Світшот утеплений", KUF005: "Світшот легкий", KUF006: "Футболка Premium", KUF007: "Футболка Oversize", KUF008: "Футболка Relaxed", KUF009: "Футболка Lightness", ECO240: "Еко сумка" };
 const CLR = { BK: "Чорний", PK: "Ніжно-рожевий", GF: "Сірий грі", KH: "Хакі", NU: "Бежевий", WH: "Білий", GB: "Сірий", KT: "Койот", OG: "Олива", KZ: "Кремовий" };
 
 // Сезонні категорії ЗИМОВІ (форвард-сигнал за торішнім вікном) → множник росту YoY.
@@ -52,6 +53,7 @@ function getBox(sku, size) {
   const p = sku.slice(0, 6), c = sku.slice(6, 8);
   if (p === "KUF006") return (c === "BK" || c === "WH") ? 50 : 15;      // Premium: чорна/біла 50, кольорові 15
   if (p === "KUF007" || p === "KUF008") return 50;                       // Оверсайз/Relaxed
+  if (p === "ECO240") return 50;                                         // Еко сумка
   if (p === "KUF002") return 20;                                         // Худі легкий: у Calculate To Sew3 усі коробки 20
   if (size === "XS") return 7;                                           // Худі/світшоти утеплені
   if (["S", "M", "L"].includes(size)) return 12;
@@ -166,14 +168,14 @@ async function main() {
     let deficit = ((adu > 0.05 || floorEff > 0) && pos < reorder) ? Math.max(0, target - pos) : 0;
     if (deficit > 0) deficit = Math.ceil(deficit / box) * box;          // округлення крою до коробів
     const status = deficit > 0 ? (cover < H_RED ? "red" : "yellow") : "green";
-    rows.push({ sku, product: PRODUCTS[pfx], productKey: pfx, color: CLR[sku.slice(6, 8)] || sku.slice(6, 8), colorKey: sku.slice(6, 8), size: sku.slice(8), template: TMPL(sku.slice(8)), adu: +adu.toFixed(1), aduTrailing, aduForward, driver, finished: fin, sewing: s, cutStock: c, cutting: ic, position: pos, coverDays: Math.max(0, Math.round(cover)), target, reorder, deficit, box, status });
+    rows.push({ sku, product: PRODUCTS[pfx], productKey: pfx, color: CLR[sku.slice(6, 8)] || sku.slice(6, 8), colorKey: sku.slice(6, 8), size: sku.slice(8) || "б/р", template: TMPL(sku.slice(8)), adu: +adu.toFixed(1), aduTrailing, aduForward, driver, finished: fin, sewing: s, cutStock: c, cutting: ic, position: pos, coverDays: Math.max(0, Math.round(cover)), target, reorder, deficit, box, status });
   }
   rows.sort((a, b) => a.productKey.localeCompare(b.productKey) || a.colorKey.localeCompare(b.colorKey));
 
   const meta = {
     generatedAt: new Date().toISOString(), season: SEASON_PREMIUM(now.getMonth() + 1),
     horizons: { target: H_TARGET, reorder: H_REORDER, red: H_RED }, minRun: MIN_RUN, lookahead: LOOKAHEAD,
-    sizeOrder: ["XS/S", "XS", "S", "M", "M/L", "L", "XL", "XL/XXL", "XL/2XL", "XXL", "2XL", "3XL"],
+    sizeOrder: ["XS/S", "XS", "S", "M", "M/L", "L", "XL", "XL/XXL", "XL/2XL", "XXL", "2XL", "3XL", "б/р"],
     products: [...new Set(rows.map(r => r.product))], rows,
   };
   fs.writeFileSync(OUT, JSON.stringify(meta, null, 1));

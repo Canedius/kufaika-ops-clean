@@ -425,7 +425,9 @@ export const OrdersPage = ({ filterBy, emptyText, actions }: Props) => {
       ? !!p.customProductName.trim()
       : !!product;
     const hasColor = !!p.customColorName.trim() || !!p.colorCode;
-    return hasProduct && hasColor && !!p.size.trim() && p.qty >= 1;
+    // Товар без розмірної сітки (еко сумка) — розмір не потрібен.
+    const sizeless = !!product && product.sizes.length === 0;
+    return hasProduct && hasColor && (sizeless || !!p.size.trim()) && p.qty >= 1;
   };
 
   // Перетворює позицію форми на дані замовлення (sku/колір/тканина тощо) або null, якщо неповна.
@@ -438,13 +440,14 @@ export const OrdersPage = ({ filterBy, emptyText, actions }: Props) => {
     // беремо його справжній код, інакше SKU вийшов би з маркером XX.
     const matchedCode = customName ? colorCodeByName(customName) : "";
     const effectiveColorCode = customName ? matchedCode || "XX" : p.colorCode;
-    if ((isOther ? !customProduct : !product) || (!customName && !p.colorCode) || !p.size.trim() || p.qty < 1) return null;
+    const sizeless = !!product && product.sizes.length === 0;
+    if ((isOther ? !customProduct : !product) || (!customName && !p.colorCode) || (!sizeless && !p.size.trim()) || p.qty < 1) return null;
     const catalogName = COLOR_CATALOG.find((c) => c.code === effectiveColorCode)?.name;
     const effectiveColorName = catalogName || customName || effectiveColorCode;
     // Розмір виробу поза каталогом вводять руками («XL-2XL», «xl/xxl») — зводимо
     // до канонічного вигляду, інакше позиція не попадає в колонку матриці аналізу.
     // Каталожні розміри лишаємо як є: вони частина реальних SKU у KeyCRM.
-    const effectiveSize = isOther ? normalizeSize(p.size) || p.size.trim() : p.size.trim();
+    const effectiveSize = isOther ? normalizeSize(p.size) || p.size.trim() : sizeless ? "" : p.size.trim();
     const autoSku = `${isOther ? OTHER_SKU_PREFIX : p.productCode}${effectiveColorCode}${effectiveSize}`;
     return {
       productType: isOther ? customProduct : product!.name,
@@ -1022,8 +1025,10 @@ export const OrdersPage = ({ filterBy, emptyText, actions }: Props) => {
                         />
                       </div>
                       <div className="modal-field">
-                        <label>Розмір *</label>
-                        {isOtherProduct ? (
+                        <label>Розмір{selectedProduct && availableSizes.length === 0 ? "" : " *"}</label>
+                        {selectedProduct && availableSizes.length === 0 ? (
+                          <input type="text" value="без розміру" disabled />
+                        ) : isOtherProduct ? (
                           <input
                             type="text"
                             placeholder="Напр. XL або під замір"
@@ -1073,7 +1078,7 @@ export const OrdersPage = ({ filterBy, emptyText, actions }: Props) => {
                     {(() => {
                       const built = buildPosition(pos);
                       if (!built) return null;
-                      const isCustomColor = /^KUF\d{3}XX/.test(built.sku);
+                      const isCustomColor = /^[A-Z]{3}\d{3}XX/.test(built.sku);
                       const isCustomProduct = built.sku.startsWith(OTHER_SKU_PREFIX);
                       return (
                         <div className="modal-sku-preview">

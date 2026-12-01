@@ -150,7 +150,8 @@ export async function sendRowToCut(row: CutRecoRow, qty: number): Promise<void> 
   await createCuttingOrder(
     {
       sku: row.sku,
-      size: row.size,
+      // «б/р» — лише підпис колонки для товарів без розміру (еко сумка), у задачу не пишемо.
+      size: row.size === "б/р" ? "" : row.size,
       launchDate: "",
       priority: row.status === "red" ? "Терміново" : "Низький",
       fabric: fabricFromSku(row.sku),
